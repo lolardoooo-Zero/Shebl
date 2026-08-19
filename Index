@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Shebl | Streamer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; min-height: 100vh;
+    background: #0a0c0f;
+    font-family: 'Inter', 'Montserrat', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    color: #FFFFFF;
+  }
+
+  /* ── FIXED BACKGROUND VIDEO ── */
+  #bg-video {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    opacity: 0.18;
+    z-index: 0;
+    pointer-events: none;
+  }
+  #bg-overlay {
+    position: fixed; inset: 0;
+    background: linear-gradient(to bottom, rgba(10,12,15,0.55) 0%, rgba(10,12,15,0.3) 50%, rgba(10,12,15,0.85) 100%);
+    z-index: 1;
+    pointer-events: none;
+  }
+  #particles {
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 2; overflow: hidden;
+  }
+  .particle {
+    position: absolute; border-radius: 50%;
+    background: rgba(212,163,115,0.3);
+    animation: float-up linear infinite;
+    opacity: 0;
+  }
+  @keyframes float-up {
+    0%   { transform: translateY(0) scale(1); opacity: 0; }
+    10%  { opacity: 0.6; }
+    90%  { opacity: 0.3; }
+    100% { transform: translateY(-110vh) scale(0.3); opacity: 0; }
+  }
+
+  /* ══════════════════════
+      SHARED HANGER STYLE
+     ══════════════════════ */
+  .hanger-wrap {
+    position: absolute; top: 0; left: 50%;
+    transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center;
+    transform-origin: top center;
+    z-index: 12;
+    height: 260px;
+  }
+  .rope-top {
+    width: 4px; height: 110px;
+    background: repeating-linear-gradient(to bottom, #6b4f2a 0px, #a0722a 4px, #6b4f2a 8px);
+    border-radius: 2px; position: relative; z-index: 1;
+  }
+  
+  .avatar-frame { position: relative; margin-top: -5px; width: 130px; height: 155px; z-index: 3; }
+  .avatar-ring {
+    position: relative; width: 130px; height: 155px; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 10px 35px rgba(0,0,0,0.7);
+  }
+  .avatar-ring::before {
+    content: ''; position: absolute; inset: -5px; border-radius: 18px;
+    background: conic-gradient(#d4a373, #f5e6c8, #b38728, #f5e6c8, #d4a373);
+    animation: spin 4s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .avatar-ring::after { content: ''; position: absolute; inset: -2.5px; border-radius: 16px; background: #0a0c0f; }
+  .avatar-img { position: relative; z-index: 2; width: 100%; height: 100%; border-radius: 16px; object-fit: cover; display: block; }
+  
+  .avatar-glow {
+    position: absolute; inset: -15px; border-radius: 25px;
+    background: radial-gradient(circle, rgba(212,163,115,0.22), transparent 70%);
+    animation: glow-pulse 2.8s ease-in-out infinite; pointer-events: none; z-index: 1;
+  }
+  @keyframes glow-pulse {
+    0%,100% { transform: scale(1); opacity: 0.6; }
+    50% { transform: scale(1.06); opacity: 1; }
+  }
+
+  /* أنيميشن الهبوط والأرجوحة الدائم */
+  .animate-drop-swing {
+    animation: drop-elastic 1.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0s both,
+               swing 4s ease-in-out 1.4s infinite alternate;
+  }
+  @keyframes drop-elastic {
+    0% { transform: translate(-50%, -380px); }
+    60% { transform: translate(-50%, 15px); }
+    80% { transform: translate(-50%, -6px); }
+    100% { transform: translate(-50%, 0); }
+  }
+  @keyframes swing { from { transform: translate(-50%, 0) rotate(-2.5deg); } to { transform: translate(-50%, 0) rotate(2.5deg); } }
+
+  /* ══════════════════════
+      SECTION 1: INTRO SCREEN
+     ══════════════════════ */
+  #intro-screen {
+    position: fixed; inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background: transparent;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    padding: 280px 20px 40px 20px;
+    overflow-y: auto;
+  }
+
+  .intro-title {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 2.2rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 2px;
+    color: #fff;
+    text-shadow: 0 2px 18px rgba(0,0,0,0.7);
+    margin-top: 10px; margin-bottom: 5px;
+    text-align: center;
+  }
+  .intro-sub {
+    font-size: 0.75rem; color: #d4a373;
+    letter-spacing: 4px; text-transform: uppercase;
+    text-shadow: 0 0 14px rgba(212,163,115,0.45);
+    margin-bottom: 25px; font-weight: 500;
+    text-align: center;
+  }
+
+  .divider {
+    display: flex; align-items: center; gap: 15px;
+    width: 200px; margin-bottom: 35px;
+  }
+  .divider-line { flex: 1; height: 1px; background: linear-gradient(to right, transparent, rgba(212,163,115,0.4), transparent); }
+  .divider-star { color: #d4a373; font-size: 1rem; text-shadow: 0 0 10px rgba(212,163,115,0.5); }
+
+  /* مستطيل المنصات الموحد */
+  .horizontal-platforms-card {
+    width: min(350px, 92vw);
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 12px;
+    margin-bottom: 28px;
+    pointer-events: none;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+  }
+  .platform-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    position: relative;
+  }
+  .platform-col:not(:last-child)::after {
+    content: '';
+    position: absolute; right: 0; top: 15%; bottom: 15%;
+    width: 1px; background: rgba(255,255,255,0.08);
+  }
+  
+  .p-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+  .p-title-wrap img { width: 24px; height: 24px; object-fit: contain; }
+  .p-kick { color: #53fc1b; }
+  .p-tiktok { color: #fff; }
+  .p-discord { color: #5865f2; }
+  
+  .p-sub { font-size: 0.62rem; color: rgba(255,255,255,0.35); letter-spacing: 1px; font-weight: 600; text-transform: uppercase; }
+
+  /* زر الدخول مع الأيقونة الحقيقية */
+  .main-enter-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: min(350px, 92vw); padding: 16px 40px; border-radius: 50px;
+    background: linear-gradient(135deg, #d4a373, #b38728);
+    color: #0a0f12; font-weight: 700; font-family: 'Montserrat', sans-serif;
+    font-size: 1rem; letter-spacing: 1px;
+    box-shadow: 0 4px 25px rgba(212,163,115,0.25);
+    border: none; cursor: pointer;
+    animation: button-pulse 2.5s infinite;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .main-enter-btn img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+  }
+  .main-enter-btn:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 6px 30px rgba(212,163,115,0.45);
+  }
+  @keyframes button-pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 4px 25px rgba(212,163,115,0.25); }
+    50% { transform: scale(1.025); box-shadow: 0 6px 30px rgba(245,230,200,0.45); }
+  }
+
+  /* ══════════════════════
+      SECTION 2: MAIN PROFILE LINKS
+     ══════════════════════ */
+  #main-profile-content {
+    position: relative;
+    z-index: 10;
+    min-height: 100vh;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 270px;
+    padding-bottom: 80px;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+
+  .back-btn-container {
+    position: absolute;
+    top: 20px;
+    left: calc(50% - min(175px, 46vw));
+    width: min(350px, 92vw);
+    display: flex;
+    justify-content: flex-start;
+    z-index: 30;
+  }
+  .back-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 30px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.65); font-size: 0.8rem; font-weight: 600;
+    cursor: pointer; backdrop-filter: blur(10px);
+    transition: all 0.25s ease;
+  }
+  .back-btn:hover {
+    background: rgba(212,163,115,0.14);
+    border-color: rgba(212,163,115,0.35);
+    color: #d4a373; transform: translateX(-3px);
+  }
+
+  .p-name {
+    color: #fff; font-size: 1.6rem; font-weight: 700; letter-spacing: 2px;
+    text-shadow: 0 2px 18px rgba(0,0,0,0.7); margin-top: 15px; margin-bottom: 5px; text-align: center;
+  }
+  .p-tag {
+    color: #d4a373; font-size: 0.73rem; font-weight: 500; letter-spacing: 4px;
+    text-transform: uppercase; text-align: center; text-shadow: 0 0 14px rgba(212,163,115,0.45); margin-bottom: 36px;
+  }
+
+  /* تصميم الروابط الزجاجية */
+  .links-container { display: flex; flex-direction: column; gap: 14px; width: min(350px, 92vw); }
+  .lbtn {
+    display: flex; align-items: center; gap: 14px; padding: 15px 18px; border-radius: 20px;
+    text-decoration: none; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); 
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    cursor: pointer; position: relative; transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+  }
+  .lbtn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    background: rgba(255,255,255,0.04);
+  }
+  .lbtn:active { transform: translateY(0) scale(0.99); }
+
+  .lbtn-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    transition: transform 0.28s ease; overflow: hidden;
+    background: rgba(0,0,0,0.2);
+  }
+  .lbtn:hover .lbtn-icon { transform: scale(1.08) rotate(2deg); }
+  .lbtn-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  
+  .lbtn-text { flex: 1; text-align: left; }
+  .lbtn-label { display: flex; align-items: center; gap: 6px; color: #fff; font-size: 0.95rem; font-weight: 600; }
+  .lbtn-sub { display: block; color: rgba(255,255,255,0.38); font-size: 0.75rem; margin-top: 3px; }
+  .lbtn-arr { color: rgba(255,255,255,0.2); font-size: 1.2rem; transition: all 0.25s ease; }
+  .lbtn:hover .lbtn-arr { color: rgba(255,255,255,0.7); transform: translateX(3px); }
+
+  /* إضاءات الحواف الملونة الفاخرة */
+  .lbtn-instapay:hover { border-color: rgba(116,54,161,0.6); box-shadow: 0 8px 25px rgba(116,54,161,0.15); }
+  .lbtn-discord:hover { border-color: rgba(88,101,242,0.6); box-shadow: 0 8px 25px rgba(88,101,242,0.18); }
+  .lbtn-wa:hover { border-color: rgba(37,211,102,0.5); box-shadow: 0 8px 25px rgba(37,211,102,0.12); }
+  .lbtn-tt:hover { border-color: rgba(255,255,255,0.4); box-shadow: 0 8px 25px rgba(255,255,255,0.1); }
+  .lbtn-kick:hover { border-color: rgba(83,252,27,0.5); box-shadow: 0 8px 25px rgba(83,252,27,0.15); }
+
+  /* ── MUSIC WIDGET ── */
+  .music-player {
+    position: fixed; bottom: 20px; left: 20px;
+    z-index: 50; display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px; border-radius: 30px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .music-info { display: flex; flex-direction: column; }
+  .music-status { font-size: 0.6rem; color: #d4a373; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+  .music-title { font-size: 0.75rem; font-weight: 600; color: #fff; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  
+  .equalizer { display: flex; align-items: flex-end; gap: 3px; width: 20px; height: 18px; }
+  .eq-bar { width: 3px; height: 100%; background: #d4a373; border-radius: 2px; transform-origin: bottom; animation: bounce 0.8s ease-in-out infinite alternate; }
+  .eq-bar:nth-child(2) { animation-duration: 0.5s; animation-delay: 0.15s; background: #b38728; }
+  .eq-bar:nth-child(3) { animation-duration: 0.7s; animation-delay: 0.3s; }
+  @keyframes bounce { 0% { transform: scaleY(0.2); } 100% { transform: scaleY(1); } }
+</style>
+</head>
+<body>
+
+<video id="bg-video" autoplay loop muted playsinline>
+  <source src="https://files.catbox.moe/ezr2nd.mp4" type="video/mp4">
+</video>
+<div id="bg-overlay"></div>
+<div id="particles"></div>
+
+<div id="intro-screen">
+  <div class="hanger-wrap animate-drop-swing" id="intro-avatar-hanger">
+    <div class="rope-top"></div>
+    <div class="avatar-frame">
+      <div class="avatar-glow"></div>
+      <div class="avatar-ring">
+        <img class="avatar-img" src="https://files.catbox.moe/9onzuy.png" alt="Shebl">
+      </div>
+    </div>
+  </div>
+  
+  <h2 class="intro-title">Shebl</h2>
+  <p class="intro-sub">Content Creator & Streamer</p>
+  
+  <div class="divider">
+    <div class="divider-line"></div>
+    <span class="divider-star">✦</span>
+    <div class="divider-line"></div>
+  </div>
+
+  <div class="horizontal-platforms-card">
+    <div class="platform-col">
+      <div class="p-title-wrap p-kick">
+        <img src="https://files.catbox.moe/xrq7pf.png" alt="Kick"> 𝑲𝒊𝒄𝒌
+      </div>
+      <span class="p-sub">𝕃𝕀𝕍𝔼</span>
+    </div>
+    <div class="platform-col">
+      <div class="p-title-wrap p-tiktok">
+        <img src="https://files.catbox.moe/z6kqxz.png" alt="TikTok"> 𝑻𝒊𝒌𝑻𝒐𝒌
+      </div>
+      <span class="p-sub">𝕍𝕀𝔻𝔼folder</span>
+    </div>
+    <div class="platform-col">
+      <div class="p-title-wrap p-discord">
+        <img src="https://files.catbox.moe/tnr66m.png" alt="Discord"> 𝑫𝒊𝒔𝒄𝒐𝒓𝒅
+      </div>
+      <span class="p-sub">ℂOMMUNITY</span>
+    </div>
+  </div>
+
+  <button class="main-enter-btn" id="enter-trigger-btn">
+    <img src="https://img.icons8.com/fluency/48/link.png" alt="Link Icon">
+    <span>𝑴𝒚 𝑳𝒊𝒏𝒌𝒔</span>
+  </button>
+</div>
+
+<main id="main-profile-content">
+  <div class="back-btn-container">
+    <button class="back-btn" id="back-trigger-btn">◀ Back</button>
+  </div>
+
+  <div class="hanger-wrap" id="main-avatar-hanger">
+    <div class="rope-top"></div>
+    <div class="avatar-frame">
+      <div class="avatar-glow"></div>
+      <div class="avatar-ring">
+        <img class="avatar-img" src="https://files.catbox.moe/9onzuy.png" alt="Shebl">
+      </div>
+    </div>
+  </div>
+
+  <h1 class="p-name">Shebl</h1>
+  <p class="p-tag">Streamer·Content Creator</p>
+
+  <div class="links-container">
+    <a class="lbtn lbtn-instapay" href="https://ipn.eg/S/shebs/instapay/9C48Z1" target="_blank" rel="noopener">
+      <div class="lbtn-icon">
+        <img src="https://files.catbox.moe/uwzy06.png" alt="Instapay">
+      </div>
+      <div class="lbtn-text">
+        <span class="lbtn-label">𝑰𝒏𝒔𝒕𝒂𝒑𝒂𝒚</span>
+        <span class="lbtn-sub">Support the stream</span>
+      </div>
+      <span class="lbtn-arr">›</span>
+    </a>
+
+    <a class="lbtn lbtn-discord" href="https://discord.gg/UQtSzXS2" target="_blank" rel="noopener">
+      <div class="lbtn-icon">
+        <img src="https://files.catbox.moe/tnr66m.png" alt="Discord">
+      </div>
+      <div class="lbtn-text">
+        <span class="lbtn-label">𝑫𝒊𝒔𝒄𝒐𝒓𝒅</span>
+        <span class="lbtn-sub">Join our official server</span>
+      </div>
+      <span class="lbtn-arr">›</span>
+    </a>
+
+    <a class="lbtn lbtn-wa" href="https://whatsapp.com/channel/0029Vb7sALoJ3juxfiTS7D05" target="_blank" rel="noopener">
+      <div class="lbtn-icon">
+        <img src="https://files.catbox.moe/pymd14.png" alt="WhatsApp">
+      </div>
+      <div class="lbtn-text">
+        <span class="lbtn-label">𝑾𝒉𝒂𝒕𝒔𝑨𝒑𝒑 𝑪𝒉𝒂𝒏𝒏𝒆𝒍</span>
+        <span class="lbtn-sub">Follow the latest news & schedules</span>
+      </div>
+      <span class="lbtn-arr">›</span>
+    </a>
+
+    <a class="lbtn lbtn-tt" href="https://www.tiktok.com/@shebl318" target="_blank" rel="noopener">
+      <div class="lbtn-icon">
+        <img src="https://files.catbox.moe/z6kqxz.png" alt="TikTok">
+      </div>
+      <div class="lbtn-text">
+        <span class="lbtn-label">𝑻𝒊𝒌𝑻𝒐𝒌</span>
+        <span class="lbtn-sub">@shebl318</span>
+      </div>
+      <span class="lbtn-arr">›</span>
+    </a>
+
+    <a class="lbtn lbtn-kick" href="https://kick.com/shebl911" target="_blank" rel="noopener">
+      <div class="lbtn-icon">
+        <img src="https://files.catbox.moe/xrq7pf.png" alt="Kick">
+      </div>
+      <div class="lbtn-text">
+        <span class="lbtn-label">𝑲𝒊𝒄𝒌</span>
+        <span class="lbtn-sub">Watch the live stream here</span>
+      </div>
+      <span class="lbtn-arr">›</span>
+    </a>
+  </div>
+</main>
+
+<div class="music-player">
+  <div class="equalizer">
+    <div class="eq-bar"></div>
+    <div class="eq-bar"></div>
+    <div class="eq-bar"></div>
+  </div>
+  <div class="music-info">
+    <span class="music-status">PLAYING</span>
+    <span class="music-title">Live Stream Beats</span>
+  </div>
+</div>
+
+<audio id="snd" src="https://files.catbox.moe/d5p37y.mp3" preload="auto" loop></audio>
+
+<script>
+  /* توليد الجزيئات في الخلفية */
+  const pContainer = document.getElementById('particles');
+  function spawnP() {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const s = 3 + Math.random() * 4;
+    p.style.cssText = `width:${s}px;height:${s}px;left:${5+Math.random()*90}%;bottom:-10px;animation-duration:${6+Math.random()*5}s;animation-delay:${Math.random()*2}s`;
+    pContainer.appendChild(p);
+    setTimeout(() => p.remove(), 11000);
+  }
+  setInterval(spawnP, 700);
+
+  /* محرك التحكم بالصفحات والتنقل والموسيقى */
+  const enterBtn = document.getElementById('enter-trigger-btn');
+  const backBtn = document.getElementById('back-trigger-btn');
+  const introScreen = document.getElementById('intro-screen');
+  const mainContent = document.getElementById('main-profile-content');
+  const introHanger = document.getElementById('intro-avatar-hanger');
+  const mainHanger = document.getElementById('main-avatar-hanger');
+  const snd = document.getElementById('snd');
+
+  // تعيين مستوى الصوت إلى 10% ليكون هادئاً وخلفياً جداً
+  snd.volume = 0.1;
+
+  function tryPlayMusic() {
+    if (snd.paused) {
+      snd.play().then(() => {
+        // بمجرد أن تشتغل الموسيقى بنجاح، نحذف مستمعات الأحداث العامة لتجنب التكرار
+        document.removeEventListener('click', tryPlayMusic);
+        document.removeEventListener('touchstart', tryPlayMusic);
+      }).catch(() => console.log("Audio waiting interaction"));
+    }
+  }
+
+  // مستمعات أحداث عامة لتشغيل الصوت عند أي لمسة أو ضغطة في الموقع
+  document.addEventListener('click', tryPlayMusic);
+  document.addEventListener('touchstart', tryPlayMusic);
+
+  enterBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); // منع تداخل الأحداث
+    tryPlayMusic();
+    
+    introScreen.style.opacity = '0';
+    introScreen.style.transform = 'scale(0.97)';
+    
+    setTimeout(() => {
+      introScreen.style.display = 'none';
+      mainContent.style.display = 'flex';
+      
+      mainHanger.classList.remove('animate-drop-swing');
+      void mainHanger.offsetWidth;
+      
+      mainContent.style.opacity = '1';
+      mainHanger.classList.add('animate-drop-swing');
+    }, 450);
+  });
+
+  backBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); // منع تداخل الأحداث
+    tryPlayMusic();
+    mainContent.style.opacity = '0';
+    
+    setTimeout(() => {
+      mainContent.style.display = 'none';
+      introScreen.style.display = 'flex';
+      
+      introHanger.classList.remove('animate-drop-swing');
+      void introHanger.offsetWidth;
+      
+      introScreen.style.opacity = '1';
+      introScreen.style.transform = 'scale(1)';
+      introHanger.classList.add('animate-drop-swing');
+    }, 450);
+  });
+</script>
+</body>
+</html>
